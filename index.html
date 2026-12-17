@@ -379,6 +379,25 @@ input,select,textarea{background:var(--field);color:var(--ink);border:1px solid 
 .chip .cedit:hover{color:var(--accent);background:var(--accent-soft)}
 .chip .cdel{padding:8px 12px 8px 6px;cursor:pointer;color:var(--danger);font-weight:700;border-left:1px solid var(--line-2)}
 .chip .cdel:hover{background:var(--danger-soft)}
+.chip .cinfo{padding:8px 8px;cursor:pointer;color:var(--muted);border-left:1px solid var(--line-2);font-size:11px}
+.chip .cinfo:hover{color:var(--accent);background:var(--accent-soft)}
+
+/* KATALOG VAJ + ANIMACIJE */
+.anim{position:relative;width:100%;aspect-ratio:4/3;background:#fff;border-radius:var(--r);overflow:hidden}
+.anim img,.anim video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.anim img.a2{animation:animfade 1.8s ease-in-out infinite alternate}
+@keyframes animfade{0%,30%{opacity:0}70%,100%{opacity:1}}
+.anim.noanim{display:flex;align-items:center;justify-content:center;background:var(--panel-2);font-size:28px}
+.anim-slot{display:block;width:150px;margin-top:8px;cursor:pointer}
+.kat-tools{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.kat-tools input,.kat-tools select{border:1px solid var(--line-2);border-radius:var(--r);padding:9px 11px;font-size:13px;background:var(--field);color:var(--ink);font-family:'Inter Tight',sans-serif}
+.kat-tools input{flex:1;min-width:160px}
+.kat-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.kat-card{border:1px solid var(--line);border-radius:var(--r);padding:8px;background:var(--panel-2);cursor:pointer}
+.kat-card:hover{border-color:var(--accent)}
+.kat-card b{display:block;font-size:12.5px;font-weight:500;margin-top:7px;line-height:1.3}
+.kat-card span{font-size:11px;color:var(--muted)}
+.kat-steps{font-size:13px;line-height:1.55;padding-left:18px;margin:10px 0}
 
 .builder-row{display:flex;align-items:center;gap:8px;background:var(--panel-2);border-radius:var(--r);padding:10px 12px;margin-bottom:8px;flex-wrap:wrap}
 .builder-row .bname{font-weight:500;font-size:13.5px;flex:1;min-width:110px}
@@ -816,7 +835,10 @@ input,select,textarea{background:var(--field);color:var(--ink);border:1px solid 
           <div id="libraryPane" class="hidden">
             <div class="danes-head">
               <div><h1>Knjižnica vaj</h1><div class="meta">Vaje in mape, iz katerih sestavljaš programe</div></div>
-              <button class="add-btn" style="font-size:12px;padding:7px 12px" onclick="addMapa()">+ Dodaj mapo</button>
+              <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <button class="add-btn" style="font-size:12px;padding:7px 12px" onclick="openKatalog()">Katalog vaj</button>
+                <button class="add-btn" style="font-size:12px;padding:7px 12px" onclick="addMapa()">+ Dodaj mapo</button>
+              </div>
             </div>
             <div id="libraryWrap"></div>
             <div class="mini-add">
@@ -1945,7 +1967,7 @@ function handleLogout(){
   stopChatPolling();
   stopClientChatPolling();
   stopSessionRefreshTimer();
-  session = null; clients=[]; vaje=[]; mape=[]; programTemplates=[]; currentClientId=null; builderExercises=[]; builderReturnClientId=null; clientProfile=null;
+  session = null; katalogTrainer=false; clients=[]; vaje=[]; mape=[]; programTemplates=[]; currentClientId=null; builderExercises=[]; builderReturnClientId=null; clientProfile=null;
   document.getElementById('appScreen').classList.add('hidden');
   document.getElementById('clientAppScreen').classList.add('hidden');
   document.getElementById('authScreen').classList.remove('hidden');
@@ -2062,6 +2084,7 @@ async function enterApp(){
   applyStoredTheme();
   await loadClients();
   await loadVaje();
+  katalogTrainer = true;
   await loadMape();
   await loadMealLibrary();
   await loadPaketi();
@@ -3829,7 +3852,7 @@ async function loadAssignedPrograms(clientId){
     await loadClientPlanDates(clientId);
     if(dod.length === 0){ renderAssignedPrograms([]); return; }
     const ids = dod.map(function(d){ return d.program_id; }).join(',');
-    const url2 = SUPABASE_URL + '/rest/v1/programi?id=in.(' + ids + ')&select=id,ime,opis,program_vaje(serije,ponovitve,priporocena_teza,ogrevalne_serije,vrstni_red,vaje(ime,opis,video_url))';
+    const url2 = SUPABASE_URL + '/rest/v1/programi?id=in.(' + ids + ')&select=id,ime,opis,program_vaje(serije,ponovitve,priporocena_teza,ogrevalne_serije,vrstni_red,vaje(ime,opis,video_url,katalog_id))';
     const res2 = await fetch(url2, { headers: authHeaders() });
     if(!res2.ok) throw new Error('Napaka pri nalaganju programov.');
     renderAssignedPrograms(await res2.json());
@@ -3863,9 +3886,10 @@ function renderProgramCardBodyHtml(p){
     const naziv = pv.vaje ? pv.vaje.ime : 'Vaja';
     const teza = pv.priporocena_teza ? (pv.priporocena_teza + ' kg') : 'po občutku';
     const video = (pv.vaje && pv.vaje.video_url) ? (' · <a href="' + escapeHtml(pv.vaje.video_url) + '" target="_blank" rel="noopener" style="color:var(--primary-ink)">▶ Video</a>') : '';
+    const anim = (pv.vaje && pv.vaje.katalog_id) ? ('<span class="anim-slot" data-kid="' + escapeHtml(pv.vaje.katalog_id) + '"></span>') : '';
     const opis = (pv.vaje && pv.vaje.opis) ? ('<div style="font-size:12px;color:var(--muted);margin-top:4px">' + escapeHtml(pv.vaje.opis) + '</div>') : '';
     const ogrevanje = pv.ogrevalne_serije ? ('<div style="font-size:12px;color:var(--accent);margin-top:3px">Ogrevanje: ' + escapeHtml(pv.ogrevalne_serije) + '</div>') : '';
-    return '<div class="prog-ex-row" style="flex-direction:column;align-items:stretch"><div style="display:flex;justify-content:space-between"><span>' + escapeHtml(naziv) + '</span><span>' + pv.serije + ' × ' + pv.ponovitve + ' · ' + teza + video + '</span></div>' + ogrevanje + opis + '</div>';
+    return '<div class="prog-ex-row" style="flex-direction:column;align-items:stretch"><div style="display:flex;justify-content:space-between"><span>' + escapeHtml(naziv) + '</span><span>' + pv.serije + ' × ' + pv.ponovitve + ' · ' + teza + video + '</span></div>' + ogrevanje + opis + anim + '</div>';
   }).join('');
   return (p.opis ? '<div class="note-box">' + escapeHtml(p.opis) + '</div>' : '')
     + (rows || '<span style="font-size:12.5px;color:var(--muted)">Brez vaj</span>');
@@ -4158,10 +4182,140 @@ function renderChipsForList(list){
     const korakTag = v.korak_povecanja_kg ? (' <span style="opacity:.65">+' + v.korak_povecanja_kg + 'kg</span>') : '';
     return '<span class="chip" draggable="true" ondragstart="onDragStart(event,\'' + v.id + '\')">'
       + '<span class="cname" onclick="addExerciseToBuilder(\'' + v.id + '\')">' + escapeHtml(v.ime) + (v.video_url ? ' 🎬' : '') + korakTag + '</span>'
+      + (v.katalog_id ? '<span class="cinfo" onclick="openKatalogDetail(\'' + escapeHtml(v.katalog_id) + '\')" title="Prikaži animacijo">▶</span>' : '')
       + '<span class="cedit" onclick="editVaja(\'' + v.id + '\')" title="Uredi vajo">✎</span>'
       + '<span class="cdel" onclick="deleteVaja(\'' + v.id + '\')">×</span>'
       + '</span>';
   }).join('');
+}
+
+// ---------- KATALOG VAJ ----------
+let katalog = null, katalogMap = {}, katalogPromise = null, katalogTrainer = false;
+let katF = { q:'', m:'', o:'' };
+function loadKatalog(){
+  if(katalogPromise) return katalogPromise;
+  katalogPromise = fetch('katalog-vaj.json').then(function(r){
+    if(!r.ok) throw new Error('Napaka pri nalaganju kataloga vaj.');
+    return r.json();
+  }).then(function(a){ katalog = a; a.forEach(function(k){ katalogMap[k.i] = k; }); return a; })
+    .catch(function(e){ katalogPromise = null; throw e; });
+  return katalogPromise;
+}
+function animHtml(k, play){
+  if(!k) return '<div class="anim noanim">🏋️</div>';
+  var id = encodeURIComponent(k.i);
+  if(play && k.v){
+    return '<div class="anim"><video src="animacije-vaj/' + id + '.mp4" poster="slike-vaj/' + id + '.jpg" autoplay muted playsinline preload="metadata"'
+      + (k.v === 2 ? ' data-pp="1"' : ' loop') + '></video></div>';
+  }
+  return '<div class="anim"><img src="slike-vaj/' + id + '.jpg" alt="" loading="lazy"></div>';
+}
+// video brez ujemajočega začetka in konca predvajamo naprej in nazaj
+document.addEventListener('ended', function(e){
+  var v = e.target;
+  if(!v || !v.dataset || !v.dataset.pp) return;
+  var dur = v.duration, t0 = performance.now();
+  (function back(now){
+    if(!v.isConnected) return;
+    var left = dur - (now - t0) / 1000;
+    if(left <= 0){ v.currentTime = 0; v.play(); return; }
+    v.currentTime = left;
+    requestAnimationFrame(back);
+  })(t0);
+}, true);
+function hydrateAnimSlots(){
+  if(!document.querySelector('.anim-slot:not([data-done])')) return;
+  loadKatalog().then(function(){
+    document.querySelectorAll('.anim-slot:not([data-done])').forEach(function(el){
+      el.dataset.done = '1';
+      el.innerHTML = animHtml(katalogMap[el.dataset.kid]);
+      el.onclick = function(){ openKatalogDetail(el.dataset.kid); };
+    });
+  }).catch(function(){});
+}
+(function(){
+  let t = null;
+  new MutationObserver(function(){ if(t) return; t = requestAnimationFrame(function(){ t = null; hydrateAnimSlots(); }); })
+    .observe(document.body, { childList:true, subtree:true });
+})();
+function openKatalog(){
+  document.getElementById('katalogModal').classList.remove('hidden');
+  document.getElementById('katalogBody').innerHTML = '<div class="empty">Nalagam katalog…</div>';
+  loadKatalog().then(renderKatalog).catch(function(e){ toast(e.message); closeKatalog(); });
+}
+function closeKatalog(){ document.getElementById('katalogModal').classList.add('hidden'); }
+function katSetF(key, val){ katF[key] = val; renderKatalogGrid(); }
+function renderKatalog(){
+  const uniq = function(f){ return Array.from(new Set(katalog.map(f))).sort(function(a,b){ return a.localeCompare(b); }); };
+  const opt = function(list, sel, all){ return '<option value="">' + all + '</option>' + list.map(function(x){ return '<option' + (x === sel ? ' selected' : '') + '>' + escapeHtml(x) + '</option>'; }).join(''); };
+  document.getElementById('katalogBody').innerHTML =
+    '<div style="display:flex;justify-content:space-between;align-items:center"><h2 style="font-size:18px">Katalog vaj</h2>'
+    + '<button class="btn-small" onclick="closeKatalog()">Zapri ×</button></div>'
+    + '<div class="kat-tools"><input type="search" id="katQ" placeholder="Išči vajo (slovensko ali angleško)…" value="' + escapeHtml(katF.q) + '" oninput="katSetF(\'q\',this.value)">'
+    + '<select onchange="katSetF(\'m\',this.value)">' + opt(uniq(function(k){ return k.m; }), katF.m, 'Vse mišice') + '</select>'
+    + '<select onchange="katSetF(\'o\',this.value)">' + opt(uniq(function(k){ return k.o; }), katF.o, 'Vsa oprema') + '</select></div>'
+    + '<div id="katGrid"></div>';
+  renderKatalogGrid();
+}
+function renderKatalogGrid(){
+  const q = katF.q.trim().toLowerCase();
+  const rows = katalog.filter(function(k){
+    return (!katF.m || k.m === katF.m) && (!katF.o || k.o === katF.o)
+      && (!q || k.n.toLowerCase().indexOf(q) > -1 || k.e.toLowerCase().indexOf(q) > -1);
+  });
+  const owned = {}; vaje.forEach(function(v){ if(v.katalog_id) owned[v.katalog_id] = 1; });
+  const g = document.getElementById('katGrid');
+  if(!g) return;
+  const groups = {}; rows.forEach(function(k){ (groups[k.m] = groups[k.m] || []).push(k); });
+  g.innerHTML = '<div style="font-size:12px;color:var(--muted)">' + rows.length + ' vaj</div>'
+    + Object.keys(groups).sort(function(a,b){ return a.localeCompare(b, 'sl'); }).map(function(m){
+      return '<h3 style="font-size:15px;margin:18px 0 8px">' + escapeHtml(m) + ' (' + groups[m].length + ')</h3><div class="kat-grid">'
+        + groups[m].map(function(k){
+          return '<div class="kat-card" onclick="openKatalogDetail(\'' + escapeHtml(k.i) + '\', true)">' + animHtml(k)
+            + '<b>' + escapeHtml(k.n) + (owned[k.i] ? ' ✓' : '') + '</b><span>' + escapeHtml(k.o) + '</span></div>';
+        }).join('') + '</div>';
+    }).join('');
+}
+function openKatalogDetail(kid, fromGrid){
+  document.getElementById('katalogModal').classList.remove('hidden');
+  document.getElementById('katalogBody').innerHTML = '<div class="empty">Nalagam…</div>';
+  loadKatalog().then(function(){
+    const k = katalogMap[kid]; if(!k){ closeKatalog(); return; }
+    const owned = vaje.some(function(v){ return v.katalog_id === kid; });
+    const addBtn = katalogTrainer
+      ? '<button class="btn" id="katAddBtn" style="margin-top:14px" ' + (owned ? 'disabled' : 'onclick="addKatalogToLibrary(\'' + escapeHtml(kid) + '\')"') + '>'
+        + (owned ? '✓ Že v tvoji knjižnici' : 'Dodaj v mojo knjižnico') + '</button>'
+      : '';
+    document.getElementById('katalogBody').innerHTML =
+      '<div style="display:flex;justify-content:space-between;gap:8px;margin-bottom:12px">'
+      + '<button class="btn-small" onclick="' + (fromGrid ? 'renderKatalog()' : 'closeKatalog()') + '">← ' + (fromGrid ? 'Nazaj na katalog' : 'Zapri') + '</button>'
+      + '<button class="btn-small" onclick="closeKatalog()">×</button></div>'
+      + '<div style="max-width:420px;margin:0 auto">' + animHtml(k, true) + '</div>'
+      + '<h2 style="font-size:19px;margin-top:14px">' + escapeHtml(k.n) + '</h2>'
+      + '<div style="font-size:12px;color:var(--muted);margin-top:3px">' + escapeHtml(k.e) + '</div>'
+      + '<div style="font-size:13px;margin-top:10px"><b>Glavna mišica:</b> ' + escapeHtml(k.m)
+      + (k.s.length ? '<br><b>Pomožne:</b> ' + escapeHtml(k.s.join(', ')) : '')
+      + '<br><b>Oprema:</b> ' + escapeHtml(k.o) + (k.l ? ' · <b>Zahtevnost:</b> ' + escapeHtml(k.l) : '') + '</div>'
+      + '<ol class="kat-steps">' + k.t.map(function(t){ return '<li>' + escapeHtml(t) + '</li>'; }).join('') + '</ol>'
+      + (k.t.length ? '<div style="font-size:11px;color:var(--dim)">Navodila so v angleščini.</div>' : '') + addBtn;
+  }).catch(function(e){ toast(e.message); });
+}
+async function addKatalogToLibrary(kid){
+  const k = katalogMap[kid];
+  if(!k || vaje.some(function(v){ return v.katalog_id === kid; })) return;
+  const btn = document.getElementById('katAddBtn'); if(btn) btn.disabled = true;
+  try{
+    const res = await fetch(SUPABASE_URL + '/rest/v1/vaje', {
+      method:'POST', headers: authHeaders({'Prefer':'return=representation'}),
+      body: JSON.stringify({ trener_id: session.user.id, ime: k.n, katalog_id: kid, misicna_skupina: k.m })
+    });
+    if(!res.ok){ const e = await res.json().catch(function(){return{};}); throw new Error(e.message || 'Napaka pri dodajanju vaje.'); }
+    vaje.push((await res.json())[0]);
+    vaje.sort(function(a,b){ return a.ime.localeCompare(b.ime); });
+    renderLibrary(); renderPicker();
+    if(btn){ btn.textContent = '✓ Dodano v knjižnico'; }
+    toast('Vaja dodana v knjižnico ✓');
+  }catch(err){ toast(err.message); if(btn) btn.disabled = false; }
 }
 
 // ---------- GRADNIK PROGRAMA ----------
@@ -4247,7 +4401,7 @@ async function previewProgram(id){
   document.getElementById('topTabs').classList.add('hidden');
   document.getElementById('programPreviewContent').innerHTML = '';
   try{
-    const url = SUPABASE_URL + '/rest/v1/programi?id=eq.' + id + '&select=id,ime,opis,program_vaje(serije,ponovitve,priporocena_teza,ogrevalne_serije,vrstni_red,vaje(ime,opis,video_url))';
+    const url = SUPABASE_URL + '/rest/v1/programi?id=eq.' + id + '&select=id,ime,opis,program_vaje(serije,ponovitve,priporocena_teza,ogrevalne_serije,vrstni_red,vaje(ime,opis,video_url,katalog_id))';
     const res = await fetch(url, { headers: authHeaders() });
     if(!res.ok) throw new Error('Napaka pri nalaganju predogleda.');
     const p = (await res.json())[0];
@@ -4290,7 +4444,9 @@ function renderBuilderList(){
   if(builderExercises.length === 0){ list.innerHTML = ''; empty.classList.remove('hidden'); return; }
   empty.classList.add('hidden');
   list.innerHTML = builderExercises.map(function(b, idx){
+    const bv = vaje.find(function(x){ return x.id === b.vaja_id; });
     return '<div class="builder-row">'
+      + (bv && bv.katalog_id ? '<span class="anim-slot" style="width:72px;margin:0" data-kid="' + escapeHtml(bv.katalog_id) + '"></span>' : '')
       + '<span class="bname">' + escapeHtml(b.ime) + '</span>'
       + '<div class="bfield"><label>serije</label><input type="number" value="' + (b.serije||'') + '" onchange="updateBuilderField(' + idx + ',\'serije\',this.value)"></div>'
       + '<div class="bfield"><label>ponov.</label><input type="number" value="' + (b.ponovitve||'') + '" onchange="updateBuilderField(' + idx + ',\'ponovitve\',this.value)"></div>'
@@ -5248,7 +5404,7 @@ async function loadClientOwnPrograms(){
     dod.forEach(function(d){ clientDanMap[d.program_id] = d.dan || ''; });
     if(dod.length === 0){ renderClientPrograms([]); return; }
     const ids = dod.map(function(d){ return d.program_id; }).join(',');
-    const url2 = SUPABASE_URL + '/rest/v1/programi?id=in.(' + ids + ')&select=id,ime,opis,program_vaje(vaja_id,serije,ponovitve,priporocena_teza,ogrevalne_serije,vrstni_red,vaje(id,ime,opis,video_url,korak_povecanja_kg))';
+    const url2 = SUPABASE_URL + '/rest/v1/programi?id=in.(' + ids + ')&select=id,ime,opis,program_vaje(vaja_id,serije,ponovitve,priporocena_teza,ogrevalne_serije,vrstni_red,vaje(id,ime,opis,video_url,korak_povecanja_kg,katalog_id))';
     const res2 = await fetch(url2, { headers: authHeaders(), cache: 'no-store' });
     if(!res2.ok) throw new Error('Napaka pri nalaganju programov.');
     renderClientPrograms(await res2.json());
@@ -5319,6 +5475,7 @@ function openClientProgramDetail(programId){
   const exHtml = sorted.map(function(pv, exIdx){
     const naziv = pv.vaje ? pv.vaje.ime : 'Vaja';
     const video = (pv.vaje && pv.vaje.video_url) ? (' · <a href="' + escapeHtml(pv.vaje.video_url) + '" target="_blank" rel="noopener" style="color:var(--primary-ink)">▶ Video</a>') : '';
+    const anim = (pv.vaje && pv.vaje.katalog_id) ? ('<span class="anim-slot" data-kid="' + escapeHtml(pv.vaje.katalog_id) + '"></span>') : '';
     const opis = (pv.vaje && pv.vaje.opis) ? ('<div style="font-size:12px;color:var(--muted);margin-top:3px">' + escapeHtml(pv.vaje.opis) + '</div>') : '';
     const ogrevanje = pv.ogrevalne_serije ? ('<div style="font-size:12px;color:var(--accent);margin-top:3px">Ogrevanje: ' + escapeHtml(pv.ogrevalne_serije) + '</div>') : '';
     const teza = pv.priporocena_teza ? (pv.priporocena_teza + ' kg') : 'po občutku';
@@ -5334,7 +5491,7 @@ function openClientProgramDetail(programId){
       + '<div class="ex-head"><div><b style="font-size:14.5px;font-weight:600">' + escapeHtml(naziv) + '</b>'
       + '<em>' + (pv.serije||3) + ' × ' + (pv.ponovitve||'') + ' · priporočilo trenerja: ' + teza + '</em></div>' + (video ? video.replace(' · ','') : '') + '</div>'
       + '<div id="sugg_' + p.id + '_' + exIdx + '"></div>'
-      + ogrevanje + opis
+      + ogrevanje + opis + anim
       + '<div class="sets-wrap">' + setsHtml + '</div>'
       + '</div>';
   }).join('');
@@ -6842,5 +6999,9 @@ applyPaleta('MOD');
 applyStoredTheme();
 preveriVabilo();
 </script>
+<!-- ===== KATALOG VAJ (z animacijami) ===== -->
+<div id="katalogModal" class="hidden modal-ov" style="z-index:60" onclick="if(event.target===this) closeKatalog()">
+  <div class="modal-panel" style="max-width:860px"><div id="katalogBody"></div></div>
+</div>
 </body>
 </html>
